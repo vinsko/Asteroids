@@ -3,9 +3,21 @@ module Main where
 main :: IO ()
 main = undefined
 
-data Position = Point Float Float
-data Direction = Vector Float Float
+class Positioned a where
+  getPosition :: a -> Point
+  move :: a -> Direction -> a
 
+instance Positioned Position where
+  getPosition (Position (Point x y)) = Point x y
+  move (Position (Point x1 y1)) (Vector (Point x2 y2)) = Position (Point (x1 + x2) (y1 + y2))
+
+
+
+
+data Position = Position Point
+data Direction = Vector Point
+
+data Point = Point Float Float
 data World = World Player Wave ScoreBoard
 
 data Player = Player Position Direction Lives
