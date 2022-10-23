@@ -11,18 +11,23 @@ import System.Random
 
 -- | Handle one iteration of the game
 step :: Float -> GameState -> IO GameState
-step secs gstate
-  | elapsedTime gstate + secs > nO_SECS_BETWEEN_CYCLES
-  = -- We show a new random number
-    do randomNumber <- randomIO
-       let newNumber = abs randomNumber `mod` 10
-       return $ GameState (ShowANumber newNumber) 0
-  | otherwise
-  = -- Just update the elapsed time
-    return $ gstate { elapsedTime = elapsedTime gstate + secs }
+step secs gstate = undefined
 
-playerCollision :: GameState -> GameState
-playerCollision GameState {wave = w, bullets = b} = 
+--to do: check if enemyship collides with player
+playerCollision :: GameState -> Bool
+playerCollision GameState {player = p@(Player pos _ _), wave = w@(Wave _ astlist _), bullets = b} = bulletHit || asteroidHit
+  where enemybullets = filter (\(Bullet _ _ isPlayerBullet) -> not isPlayerBullet) b
+        bulletHit = any (<= 3) (map (calcLength (point pos)) enemybullets) -- calculates the length between the bullet and the player and then checks whether the radius of the player is bigger than the length between the 2 points
+        asteroidHit = any (\(x,xs) -> x + 3 > xs) [ (size,calcLength (point pos) astpoint) | (size,astpoint) <- asteroidInfoPair] --calculates length between 2 positions, then check whether the distance is smaller than both radiuses
+        asteroidInfoPair = map (\(Asteroid pos _ size) -> (size,point pos)) astlist --maps the asteroid list into a pair of size and position
+
+
+calcLength :: Model.Point -> Model.Point -> Float
+calcLength (Point x1 y1) (Point x2 y2) = sqrt (xDiff + yDiff)
+  where
+    xDiff = square (x1 - x2)
+    yDiff = square (y1 - y2)
+    square z = z * z
 
 asteroidCollision :: GameState -> GameState
 asteroidCollision = undefined

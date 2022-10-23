@@ -33,7 +33,7 @@ data Asteroid = Asteroid {position :: Position,
 
 data EnemyShip = EnemyShip Position
 
-data Position = Position Point
+data Position = Position {point :: Point}
 data Direction = Vector Float Float
 
 data Point = Point { x :: Int, y :: Int }
