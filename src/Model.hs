@@ -55,6 +55,15 @@ instance Positioned Position where
   getPosition (Position (Point x y)) = Point x y
   move (Position (Point x1 y1)) (Vector x2 y2) = Position (Point (x1 + x2) (y1 + y2))
 
+instance Eq Asteroid where
+  Asteroid (Position pos1) dir1 size1 (Speed vel1) == Asteroid (Position pos2) dir2 size2 (Speed vel2) = (pos1 == pos2) && (dir1 == dir2) && (size1 == size2) && (vel1 == vel2)
+
+instance Eq Point where
+  Point x1 y1 == Point x2 y2 = x1 == x2 && y1 == y2
+
+instance Eq Direction where
+  Vector x1 y1 == Vector x2 y2 = x1 == x2 && y1 == y2
+
 data Player = Player {positionP :: Position,
                       directionP :: Direction,
                       livesP :: Lives,

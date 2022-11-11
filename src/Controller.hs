@@ -31,7 +31,21 @@ calcLength (Point x1 y1) (Point x2 y2) = sqrt (xDiff + yDiff)
     square z = z * z
 
 asteroidCollision :: GameState -> GameState
-asteroidCollision = undefined
+asteroidCollision gstate@GameState {wave = w@(Wave _ astlist _), bullets = b@(Bullet pos _ friendly _)} = gstate {wave = w{asteroids = astlist}}
+astlist = map asteroidDestroy AsteroidsHit
+  where AsteroidsHit = filter (\x -> calcLength pos (position x) <= size x) astlist
+        UpdatedWave = asteroidDestroy astlist AsteroidsHit
+
+asteroidDestroy :: Wave -> [Asteroid] -> Wave 
+asteroidDestroy wave [] = wave
+asteroidDestroy wave [x:xs] = (asteroidDestroy (filter (\a -> a != x) (asteroids wave)) xs) ++ splitAsteroids
+  where splitAsteroids = case sizeA x of
+                           1 -> []
+                           _ -> asteroidSplit x
+
+asteroidSplit :: Asteroid -> [Asteroid]
+asteroidSplit asteroid@(Asteroid pos@(Position point) _ _ size) = map (\(Asteroid _ dir _) -> Asteroid pos dir (size - 1)) asteroidList
+  where asteroidList = createAsteroids 2 (x point * y point)
 
 -- increases the wave level by one
 -- has the elapsedTime as generator in order to create some sort of randomness.
@@ -44,11 +58,12 @@ updateWave (Wave level asteroids enemies) gstate = Wave (level + 1) (createAster
 createAsteroids :: Int -> Int -> [Asteroid]
 createAsteroids 0 _ = []
 createAsteroids count gen = asteroid : createAsteroids (count - 1) (gen + 200)
-  where asteroid = Asteroid (Position (Point xPos yPos)) (Vector xDir yDir) size (Speed velocity)
+  where asteroid = Asteroid (Position (Point xPos yPos)) (Vector (xDir/dirLength) (yDir/dirLength)) size (Speed velocity)
         xPos = fromIntegral (fst $ uniformR (0 :: Int, 1280 :: Int) (mkStdGen gen))
         yPos = fromIntegral (fst $ uniformR (0 :: Int, 720 :: Int) (mkStdGen (gen + 100)))
-        xDir = fst $ uniformR (0 :: Float, 1 :: Float) (mkStdGen gen)
-        yDir = fst $ uniformR (0 :: Float, 1 :: Float) (mkStdGen (gen + 100))
+        xDir = fst $ uniformR (-1 :: Float, 1 :: Float) (mkStdGen gen)
+        yDir = fst $ uniformR (-1 :: Float, 1 :: Float) (mkStdGen (gen + 100))
+        dirLength = calcLength (Point xDir yDir) (Point 0 0)
         velocity = fst $ uniformR (0 :: Float, 3 :: Float) (mkStdGen gen)
         size = fst $ uniformR (0 :: Int, 6 :: Int) (mkStdGen gen)
         
