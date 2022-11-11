@@ -9,7 +9,22 @@ view :: GameState -> IO Picture
 view = return . viewPure
 
 viewPure :: GameState -> Picture
-viewPure gstate = case infoToShow gstate of
-  ShowNothing   -> blank
-  ShowANumber n -> color green (text (show n))
-  ShowAChar   c -> color green (text [c])
+viewPure gstate@(GameState score time player wave bullets) = drawScore score (livesP player) --Pictures drawGameState
+  where drawGameState = [drawScore score (livesP player), drawTime time, drawPlayer player, drawEnemies wave, drawBullets bullets]
+
+drawScore :: Int -> Lives -> Picture
+drawScore score (Lives n) = Pictures [score, livecount]
+  where score = Translate (-635) 330 (scale 0.2 0.2 (color green (Text (show score))))
+        livecount = Translate (-635) 300 (scale 0.15 0.15 (color red (Text ("Lives: " ++ show n))))
+
+drawTime :: Float -> Picture 
+drawTime = undefined 
+
+drawPlayer :: Player -> Picture 
+drawPlayer = undefined 
+
+drawEnemies :: Wave -> Picture 
+drawEnemies = undefined 
+
+drawBullets :: [Bullet] -> Picture 
+drawBullets = undefined

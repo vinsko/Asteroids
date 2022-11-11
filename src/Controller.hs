@@ -11,13 +11,14 @@ import System.Random
 
 -- | Handle one iteration of the game
 step :: Float -> GameState -> IO GameState
-step secs gstate = undefined
+step secs gstate = return gstate
 
 --to do: check if enemyship collides with player
 playerCollision :: GameState -> Bool
 playerCollision GameState {player = p@(Player pos _ _ _), wave = w@(Wave _ astlist _), bullets = b} = bulletHit || asteroidHit
   where enemybullets = filter (\(Bullet _ _ isPlayerBullet _) -> not isPlayerBullet) b
-        bulletHit = any (<= 3) (map (calcLength (point pos)) enemybullets) -- calculates the length between the bullet and the player and then checks whether the radius of the player is bigger than the length between the 2 points
+        enemybulletposition = map (\(Bullet (Position bulletpoint) _ _ _) -> bulletpoint) enemybullets
+        bulletHit = any (<= 3) (map (calcLength (point pos)) enemybulletposition) -- calculates the length between the bullet and the player and then checks whether the radius of the player is bigger than the length between the 2 points
         asteroidHit = any (\(x,xs) -> x + 3 > xs) [ (size, round (calcLength (point pos) astpoint)) | (size,astpoint) <- asteroidInfoPair] --calculates length between 2 positions, then check whether the distance is smaller than both radiuses
         asteroidInfoPair = map (\(Asteroid pos _ size _) -> (size,point pos)) astlist --maps the asteroid list into a pair of size and position
 
@@ -44,8 +45,8 @@ createAsteroids :: Int -> Int -> [Asteroid]
 createAsteroids 0 _ = []
 createAsteroids count gen = asteroid : createAsteroids (count - 1) (gen + 200)
   where asteroid = Asteroid (Position (Point xPos yPos)) (Vector xDir yDir) size (Speed velocity)
-        xPos = fst $ uniformR (0 :: Int, 1280 :: Int) (mkStdGen gen)
-        yPos = fst $ uniformR (0 :: Int, 720 :: Int) (mkStdGen (gen + 100))
+        xPos = fromIntegral (fst $ uniformR (0 :: Int, 1280 :: Int) (mkStdGen gen))
+        yPos = fromIntegral (fst $ uniformR (0 :: Int, 720 :: Int) (mkStdGen (gen + 100)))
         xDir = fst $ uniformR (0 :: Float, 1 :: Float) (mkStdGen gen)
         yDir = fst $ uniformR (0 :: Float, 1 :: Float) (mkStdGen (gen + 100))
         velocity = fst $ uniformR (0 :: Float, 3 :: Float) (mkStdGen gen)
@@ -53,12 +54,6 @@ createAsteroids count gen = asteroid : createAsteroids (count - 1) (gen + 200)
         
 createEnemies :: Int -> [EnemyShip]
 createEnemies = undefined
-
-
-
-
-
-
 
 -- | Handle user input
 input :: Event -> GameState -> IO GameState
@@ -71,21 +66,27 @@ inputKey (EventKey (Char c) _ _ _) gstate = case c of
                                               'a' -> moveLeft gstate (player gstate)
                                               'd' -> moveRight gstate (player gstate)
                                               _  -> gstate
+inputKey (EventKey (SpecialKey KeyLeft) _ _ _) gstate = moveLeft gstate (player gstate)
+inputKey (EventKey (SpecialKey KeyRight) _ _ _) gstate = moveRight gstate (player gstate)
+inputKey (EventKey (SpecialKey KeyUp) _ _ _) gstate = moveForward gstate (player gstate)
+inputKey (EventKey (SpecialKey KeyDown) _ _ _) gstate = moveBackwards gstate (player gstate)
+inputKey _ gstate = gstate
 
 
 --increase velocity
 moveForward :: GameState -> Player -> GameState
-moveForward gstate (Player a (Vector x y) b _) = gstate {player = Player a (Vector (x * 1.1) (y * 1.1)) b}
+moveForward gstate (Player a b c (Speed v)) = gstate {player = Player a b c (Speed (v+1))}
 
 --decrease velocity
 moveBackwards :: GameState -> Player -> GameState
-moveBackwards = undefined
+moveBackwards gstate (Player a b c (Speed v)) | v >= 1 = gstate {player = Player a b c (Speed (v-1))}
+                                      | otherwise = gstate {player = Player a b c (Speed v)}
 
 moveLeft :: GameState -> Player -> GameState
-moveLeft gstate (Player a dir b _) = gstate {player = Player a (rotateVector dir 10) b}
+moveLeft gstate (Player a dir b c) = gstate {player = Player a (rotateVector dir 10) b c}
 
 moveRight :: GameState -> Player -> GameState
-moveRight gstate (Player a dir b _)= gstate {player = Player a (rotateVector dir (-10)) b}
+moveRight gstate (Player a dir b c)= gstate {player = Player a (rotateVector dir (-10)) b c}
 
 --counterclockwise rotation by the given amount of degrees
 rotateVector :: Direction -> Float -> Direction

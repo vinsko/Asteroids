@@ -1,6 +1,7 @@
 -- | This module contains the data types
 --   which represent the state of the game
 module Model where
+import qualified Data.Semigroup as Lives
 
 {--
 data InfoToShow = ShowNothing
@@ -27,21 +28,21 @@ data Wave = Wave { level :: Int,
                    asteroids :: [Asteroid],
                    enemies :: [EnemyShip] }
 
-data Asteroid = Asteroid {position :: Position,
-                          direction :: Direction,
-                          size :: Int,
-                          velocity :: Velocity}
+data Asteroid = Asteroid {positionA :: Position,
+                          directionA :: Direction,
+                          sizeA :: Int,
+                          velocityA :: Velocity}
 
 data EnemyShip = EnemyShip Position
 
 data Position = Position {point :: Point}
 data Direction = Vector Float Float
 
-data Point = Point { x :: Int, y :: Int }
+data Point = Point { x :: Float, y :: Float }
 
 
 initialState :: GameState
-initialState = GameState 0 0 (Player (Position (Point 0 0)) (Vector 0 1) (Lives 3) (Speed 0)) initialWave []
+initialState = GameState 32410 0 (Player (Position (Point 0 0)) (Vector 0 1) (Lives 3) (Speed 0)) initialWave []
 
 initialWave :: Wave
 initialWave = Wave 0 [] []
@@ -52,9 +53,12 @@ class Positioned a where
 
 instance Positioned Position where
   getPosition (Position (Point x y)) = Point x y
-  move (Position (Point x1 y1)) (Vector x2 y2) = Position (Point (x1 + round x2) (y1 + round y2))
+  move (Position (Point x1 y1)) (Vector x2 y2) = Position (Point (x1 + x2) (y1 + y2))
 
-data Player = Player Position Direction Lives Velocity
+data Player = Player {positionP :: Position,
+                      directionP :: Direction,
+                      livesP :: Lives,
+                      velocityP :: Velocity}
 
 data GameState = GameState {score :: Int,
                             elapsedTime :: Float,
