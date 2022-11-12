@@ -11,12 +11,33 @@ import System.Random
 
 -- | Handle one iteration of the game
 step :: Float -> GameState -> IO GameState
-step secs gstate = return gstate
+step secs gstate@(GameState score_ elapsedTime_ player_ wave_ bullets_ status_) = do case status_ of
+                                                                                       Pause -> return gstate
+                                                                                       _ -> do return (updatePositions gstate) {elapsedTime = elapsedTime_ + secs}
+
+updatePositions :: GameState -> GameState
+updatePositions gstate@(GameState {player = player_, wave = wave_, bullets = bullets_}) = gstate {player = updatePlayerPos player_, bullets = updateBulletPos bullets_}
+
+updateBulletPos :: [Bullet] -> [Bullet] 
+updateBulletPos [] = []
+updateBulletPos (b@(Bullet (Position (Point x y)) _ _ (Speed vel)):bs) = b {positionB = Position posUpdate} : updateBulletPos bs
+  where posUpdate = Point (x + xUpdate) (y + yUpdate)
+        xUpdate = xV (directionB b) * vel
+        yUpdate = yV (directionB b) * vel
+
+updatePlayerPos :: Player -> Player
+updatePlayerPos p@(Player (Position (Point x y)) _ _ (Speed vel)) = p {positionP = Position posUpdate}
+  where posUpdate = Point (x + xUpdate) (y + yUpdate)
+        xUpdate = xV (directionP p) * vel
+        yUpdate = yV (directionP p) * vel
+
+updateWavePos :: Wave -> Wave
+updateWavePos = undefined
 
 --to do: check if enemyship collides with player
 playerCollision :: GameState -> Bool
 playerCollision GameState {player = p@(Player pos _ _ _), wave = w@(Wave _ astlist _), bullets = b} = bulletHit || asteroidHit
-  where enemybullets = filter (\(Bullet _ _ isPlayerBullet _) -> not isPlayerBullet) b
+  where enemybullets = filter (\x -> not $ isPlayerBullet x) b
         enemybulletposition = map (\(Bullet (Position bulletpoint) _ _ _) -> bulletpoint) enemybullets
         bulletHit = any (<= 3) (map (calcLength (point pos)) enemybulletposition) -- calculates the length between the bullet and the player and then checks whether the radius of the player is bigger than the length between the 2 points
         asteroidHit = any (\(x,xs) -> x + 3 > xs) [ (size, round (calcLength (point pos) astpoint)) | (size,astpoint) <- asteroidInfoPair] --calculates length between 2 positions, then check whether the distance is smaller than both radiuses
@@ -60,18 +81,28 @@ input :: Event -> GameState -> IO GameState
 input e gstate = return (inputKey e gstate)
 
 inputKey :: Event -> GameState -> GameState
-inputKey (EventKey (Char c) _ _ _) gstate = case c of
+inputKey (EventKey (Char c) Down _ _) gstate = case c of
                                               'w' -> moveForward gstate (player gstate)
                                               's' -> moveBackwards gstate (player gstate)
                                               'a' -> moveLeft gstate (player gstate)
                                               'd' -> moveRight gstate (player gstate)
+                                              'p' -> pauseGame gstate
                                               _  -> gstate
 inputKey (EventKey (SpecialKey KeyLeft) _ _ _) gstate = moveLeft gstate (player gstate)
 inputKey (EventKey (SpecialKey KeyRight) _ _ _) gstate = moveRight gstate (player gstate)
 inputKey (EventKey (SpecialKey KeyUp) _ _ _) gstate = moveForward gstate (player gstate)
 inputKey (EventKey (SpecialKey KeyDown) _ _ _) gstate = moveBackwards gstate (player gstate)
+inputKey (EventKey (SpecialKey KeySpace ) Down _ _) gstate = shootBullet gstate
 inputKey _ gstate = gstate
 
+--pause the game
+pauseGame :: GameState -> GameState
+pauseGame gstate@(GameState {status = status}) | status == Play = gstate {status = Pause}
+                                               | status == Pause = gstate {status = Play}
+                                               | otherwise = gstate
+
+shootBullet :: GameState -> GameState
+shootBullet gstate@(GameState {player = p@(Player pos dir _ _), bullets = bulletlist}) = gstate {bullets = (Bullet pos dir True (Speed 20)) : bulletlist}
 
 --increase velocity
 moveForward :: GameState -> Player -> GameState
@@ -80,13 +111,13 @@ moveForward gstate (Player a b c (Speed v)) = gstate {player = Player a b c (Spe
 --decrease velocity
 moveBackwards :: GameState -> Player -> GameState
 moveBackwards gstate (Player a b c (Speed v)) | v >= 1 = gstate {player = Player a b c (Speed (v-1))}
-                                      | otherwise = gstate {player = Player a b c (Speed v)}
+                                              | otherwise = gstate {player = Player a b c (Speed v)}
 
 moveLeft :: GameState -> Player -> GameState
 moveLeft gstate (Player a dir b c) = gstate {player = Player a (rotateVector dir 10) b c}
 
 moveRight :: GameState -> Player -> GameState
-moveRight gstate (Player a dir b c)= gstate {player = Player a (rotateVector dir (-10)) b c}
+moveRight gstate (Player a dir b c) = gstate {player = Player a (rotateVector dir (-10)) b c}
 
 --counterclockwise rotation by the given amount of degrees
 rotateVector :: Direction -> Float -> Direction

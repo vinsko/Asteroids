@@ -36,13 +36,13 @@ data Asteroid = Asteroid {positionA :: Position,
 data EnemyShip = EnemyShip Position
 
 data Position = Position {point :: Point}
-data Direction = Vector Float Float
+data Direction = Vector { xV :: Float, yV :: Float }
 
-data Point = Point { x :: Float, y :: Float }
+data Point = Point { xP :: Float, yP :: Float }
 
 
 initialState :: GameState
-initialState = GameState 32410 0 (Player (Position (Point 0 0)) (Vector 0 1) (Lives 3) (Speed 0)) initialWave []
+initialState = GameState 32410 0 (Player (Position (Point 0 0)) (Vector 0 1) (Lives 3) (Speed 0)) initialWave [] Play
 
 initialWave :: Wave
 initialWave = Wave 0 [] []
@@ -64,7 +64,11 @@ instance Eq Point where
 instance Eq Direction where
   Vector x1 y1 == Vector x2 y2 = x1 == x2 && y1 == y2
 
-
+instance Eq Status where
+  Play == Play = True 
+  Pause == Pause = True
+  GameOver == GameOver = True
+  _ == _ = False
 
 data Player = Player {positionP :: Position,
                       directionP :: Direction,
@@ -75,9 +79,13 @@ data GameState = GameState {score :: Int,
                             elapsedTime :: Float,
                             player :: Player,
                             wave :: Wave,
-                            bullets :: [Bullet]}
+                            bullets :: [Bullet],
+                            status :: Status}
 
-data Bullet = Bullet Position Direction Bool Velocity
+data Bullet = Bullet {positionB :: Position,
+                      directionB :: Direction,
+                      isPlayerBullet :: Bool,
+                      velocityB :: Velocity}
 
 data PowerUp = SpeedBoost Position | TripleShot Position | Pierce Position | Shield Position
 
@@ -85,3 +93,4 @@ newtype Lives = Lives Int
 
 newtype Velocity = Speed Float
 
+data Status = Play | Pause | GameOver
