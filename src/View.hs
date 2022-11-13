@@ -12,24 +12,25 @@ view gstate = do case status gstate of
                    _ -> return (viewPure gstate)
 
 viewPure :: GameState -> Picture
-viewPure gstate@(GameState score_ time_ player_ wave_ bullets_ status_) | (count (livesP player_)) == 0 = drawInfoScreen score_ status_
-                                                                        | otherwise = pictures drawGameState
+viewPure gstate@(GameState score_ time_ player_ wave_ bullets_ status_) | count (livesP player_) == 0 = drawInfoScreen score_ status_ -- if the player has 0 lives, display the game over screen
+                                                                        | otherwise = pictures drawGameState -- display the game
   where drawGameState = [drawScore score_ (livesP player_), drawTime time_, drawPlayer player_, drawBullets bullets_, drawInfoScreen score_ status_, drawAsteroids (asteroids wave_), drawEnemies (enemies wave_)]
-        --directionvector = translate (-635) 240 $ scale 0.1 0.1 $ color green (Text (show (xV (directionP player_)) ++ " : " ++ show (yV (directionP player_))))
-        --xy = translate (-635) 210 $ scale 0.1 0.1 $ color green (Text ((show (xP (point (positionP player_)))) ++ " : " ++ show (show (yP (point (positionP player_))))))
-        --angle = translate (-635) 180 $ scale 0.1 0.1 $ color green (Text (show ( (calculateAngle (directionP player_) (Vector 0 1)) )))
 
+-- draws the score
 drawScore :: Int -> Lives -> Picture
 drawScore score (Lives n) = pictures [scores, livecount]
   where scores = translate (-635) 330 $ scale 0.2 0.2 $ color green $ Text ("Score:" ++ show score)
         livecount = translate (-635) 300 $ scale 0.15 0.15 $ color red $ Text ("Lives:" ++ show n)
 
+-- draws the time
 drawTime :: Float -> Picture 
 drawTime time = translate (-635) 270 $ scale 0.15 0.15 $ color red $ Text (show $ floor time)
 
+-- draws the player
 drawPlayer :: Player -> Picture 
 drawPlayer player@(Player {positionP = Position (Point x y)}) = translate x y $ rotate (calculateAngle (directionP player) (Vector 0 1)) $ color green $ Polygon [(-10,-15), (10,-15), (0,15)]
 
+-- calculates the angle between 2 vectors
 calculateAngle :: Direction -> Direction -> Float 
 calculateAngle (Vector x1 y1) (Vector x2 y2) | atan2result <= 180 && atan2result >= 0 = 180 * atan2result / pi
                                              | otherwise = 360 + (180 * atan2result / pi)
@@ -37,21 +38,25 @@ calculateAngle (Vector x1 y1) (Vector x2 y2) | atan2result <= 180 && atan2result
         dot = (x1 * x2) + (y1 * y2)
         det = (x1 * y2) - (y1 * x2)
 
+-- draws the bullets
 drawBullets :: [Bullet] -> Picture 
 drawBullets bullets = pictures (map (\bullet -> translate (xP $ point $ positionB bullet) (yP $ point $ positionB bullet) $ color white $ circle 2) bullets)
 
+-- draws the asteroids
 drawAsteroids :: [Asteroid] -> Picture
 drawAsteroids asteroids = pictures (map drawAsteroids' asteroids)
 
 drawAsteroids' :: Asteroid -> Picture 
 drawAsteroids' (Asteroid (Position (Point x y)) _ size _) = translate x y $ color red $ circle (fromIntegral (size * 15))
 
+-- draws the enemies
 drawEnemies :: [EnemyShip] -> Picture
 drawEnemies enemies = pictures (map drawEnemies' enemies)
 
 drawEnemies' :: EnemyShip -> Picture
 drawEnemies' (EnemyShip (Position (Point x y)) _ _ _) = translate x y $ color magenta $ Polygon [(-10, 0), (0, 10), (10, 0), (5, -10), (-5, -10)]
 
+-- draws the information screen
 drawInfoScreen :: Int -> Status -> Picture 
 drawInfoScreen score Play = blank
 drawInfoScreen score Pause = translate (-200) 0 $ color blue $ Text "Paused"
@@ -62,21 +67,15 @@ drawInfoScreen score GameOver = pictures [gameoverText, scoreText, restartText, 
         highScoresText = translate (-390) (-240) $ scale 0.3 0.3 $ color blue $ Text "Press H to view the current highscores"
 drawInfoScreen _ HighScores = blank
 
+-- draws the highscores
 drawHighScores :: IO String -> IO Picture
 drawHighScores string = do file <- string
-                           scores <- return (map (\x -> read x :: Int) (words file))
-                           result <- return (pictures ((drawHighScores' scores (80) 1) ++ [translate (-270) 180 $ color blue $ Text ("Top 10:")]))
+                           let scores = map (\x -> read x :: Int) (words file)
+                               result = pictures ((drawHighScores' scores (80) 1) ++ [translate (-270) 180 $ color blue $ Text ("Top 10:")])
                            return result
 
 drawHighScores' :: [Int] -> Float -> Int -> [Picture]
 drawHighScores' [] _ place = []
 drawHighScores' file@(x:xs) yTranslation place | place <= 10 = drawscore : drawHighScores' xs (yTranslation - 40) (place + 1)
                                                | otherwise = []
-  where drawscore = translate (-200) (yTranslation) $ scale 0.3 0.3 $ color blue $ Text ("Number " ++ show place ++ ": " ++ show x)
-
-
-
-{--
-drawVel :: Velocity -> Picture
-drawVel (Speed s) = color green (Text (show s))
---}
+  where drawscore = translate (-200) yTranslation $ scale 0.3 0.3 $ color blue $ Text ("Number " ++ show place ++ ": " ++ show x)

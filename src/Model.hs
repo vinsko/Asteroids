@@ -18,10 +18,10 @@ data EnemyShip = EnemyShip {positionE :: Position,
                             sizeE :: Int}
 
 data Position = Position {point :: Point}
+
 data Direction = Vector { xV :: Float, yV :: Float }
 
 data Point = Point { xP :: Float, yP :: Float }
-
 
 initialState :: GameState
 initialState = GameState 0 0 (Player (Position (Point 0 0)) (Vector 0 1) (Lives 3) (Speed 0)) initialWave [] Play
@@ -58,8 +58,6 @@ instance Eq Status where
 instance Eq Bullet where
   Bullet (Position pos1) b1 c1 (Speed vel1) == Bullet (Position pos2) b2 c2 (Speed vel2) = pos1 == pos2 && b1 == b2 && c1 == c2 && vel1 == vel2
 
-
-
 data Player = Player {positionP :: Position,
                       directionP :: Direction,
                       livesP :: Lives,
@@ -77,8 +75,6 @@ data Bullet = Bullet {positionB :: Position,
                       directionB :: Direction,
                       isPlayerBullet :: Bool,
                       velocityB :: Velocity}
-
-data PowerUp = SpeedBoost Position | TripleShot Position | Pierce Position | Shield Position
 
 newtype Lives = Lives {count :: Int}
 
