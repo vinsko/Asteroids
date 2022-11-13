@@ -6,7 +6,7 @@ import Model
 import Graphics.Gloss
 import Graphics.Gloss.Interface.IO.Game
 import System.Random
-
+import System.IO
 
 
 -- | Handle one iteration of the game
@@ -21,12 +21,46 @@ step secs gstate@(GameState score_ elapsedTime_ player_ wave_ bullets_ status_) 
                    gstate'' = asteroidCollision gstate'
                    playerCol = playerCollision gstate''
                    gstate''' = playerDeath playerCol gstate''
-                   gstate'''' = updatePositions gstate'''
+
+               gstate'''' <- writeFileScore (status gstate''' == GameOver) gstate'''
+               let gstate''''' = updatePositions gstate''''
                    --visual = asteroidDestroy (Wave 2 [(Asteroid (Position (Point 0 0)) (Vector 0 1) 2 (Speed 0))] []) [(Asteroid (Position (Point 0 0)) (Vector 0 1) 2 (Speed 0))]
                --print (length (asteroids visual))
                
                  
-               return gstate'''' {elapsedTime = elapsedTime_ + secs}
+               return gstate''''' {elapsedTime = elapsedTime_ + secs}
+
+--write score to file if game ends
+writeFileScore :: Bool -> GameState -> IO GameState
+writeFileScore bool gstate = do case bool of 
+                                  False -> return gstate
+                                  True -> do writeScore (score gstate) "../Asteroids/Scores.txt"
+                                             return gstate
+
+--write score to file
+writeScore :: Int -> FilePath -> IO ()
+writeScore newScore path = do handle <- openFile path ReadMode
+                              file <- readFile path
+                              scores <- return (map (\x -> read x :: Int) (words file))
+                              hClose handle
+                              handle2 <- openFile path WriteMode
+                              updatedScores <- return (updateScore newScore scores)
+                              writeFile path (convertToString updatedScores)
+                              hClose handle2
+
+--convert list of ints to string
+convertToString :: [Int] -> String 
+convertToString [] = ""
+convertToString (x:xs) = show x ++ addSpace ++ convertToString xs
+  where addSpace = case xs of
+                     [] -> ""
+                     _ -> " "
+--insert the new score into the existing highscores
+updateScore :: Int -> [Int] -> [Int]
+updateScore newScore [] = [newScore]
+updateScore newScore (x:xs) | newScore > x = newScore : x : xs 
+                            | otherwise = x : updateScore newScore xs 
+
 
 --Removes a life and puts the player back in the middle
 playerDeath :: Bool -> GameState -> GameState 

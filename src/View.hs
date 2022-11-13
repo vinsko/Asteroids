@@ -71,25 +71,6 @@ drawHighScores' file@(x:xs) yTranslation = drawscore : drawHighScores' xs (yTran
   where drawscore = translate (-250) (yTranslation) $ scale 0.3 0.3 $ color blue $ Text (show x)
 
 
-writeScore :: Int -> FilePath -> IO ()
-writeScore newScore path = do file <- readFile path
-                              scores <- return (map (\x -> read x :: Int) (words file))
-                              updatedScores <- return (updateScore newScore scores)
-                              writeFile path (convertToString updatedScores)
-
-convertToString :: [Int] -> String 
-convertToString [] = ""
-convertToString (x:xs) = show x ++ addSpace ++ convertToString xs
-  where addSpace = case xs of
-                     [] -> ""
-                     _ -> " "
-
-updateScore :: Int -> [Int] -> [Int]
-updateScore newScore [] = [newScore]
-updateScore newScore (x:xs) | newScore > x = newScore : x : xs 
-                            | otherwise = x : updateScore newScore xs 
-
-
 
 {--
 drawVel :: Velocity -> Picture

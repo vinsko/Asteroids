@@ -87,6 +87,7 @@ data GameState = GameState {score :: Int,
                             bullets :: [Bullet],
                             status :: Status}
 
+
 data Bullet = Bullet {positionB :: Position,
                       directionB :: Direction,
                       isPlayerBullet :: Bool,
@@ -99,3 +100,5 @@ newtype Lives = Lives {count :: Int}
 newtype Velocity = Speed {vel :: Float}
 
 data Status = Play | Pause | GameOver | HighScores
+
+data FileScoreStatus = NotDead | DeadNotUpdated | DeadUpdated
