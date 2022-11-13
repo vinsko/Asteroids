@@ -8,7 +8,7 @@ import Controller
 
 view :: GameState -> IO Picture
 view gstate = do case status gstate of
-                   HighScores -> drawHighScores (readFile "../Asteroids/Scores.txt")
+                   HighScores -> drawHighScores (readFile "../Asteroids/Scores.txt") 
                    _ -> return (viewPure gstate)
 
 viewPure :: GameState -> Picture
@@ -57,25 +57,32 @@ drawInfoScreen score GameOver = pictures [gameoverText, scoreText, restartText, 
         scoreText = translate (-250) (-80) $ scale 0.3 0.3 $ color blue $ Text ("Your total score is: " ++ show score)
         restartText = translate (-300) (-160) $ scale 0.3 0.3 $ color blue $ Text "Press R to start a new game"
         highScoresText = translate (-390) (-240) $ scale 0.3 0.3 $ color blue $ Text "Press H to view the current highscores"
+drawInfoScreen _ HighScores = blank
 
 drawHighScores :: IO String -> IO Picture
 drawHighScores string = do file <- string
-                           scores <- return (words file)
+                           scores <- return (map (\x -> read x :: Int) (words file))
                            result <- return (pictures (drawHighScores' scores 0))
                            return result
 
-drawHighScores' :: [String] -> Float -> [Picture]
+drawHighScores' :: [Int] -> Float -> [Picture]
 drawHighScores' [] _ = []
 drawHighScores' file@(x:xs) yTranslation = drawscore : drawHighScores' xs (yTranslation - 40)
-  where drawscore = translate (-250) (yTranslation) $ scale 0.3 0.3 $ color blue $ Text x
+  where drawscore = translate (-250) (yTranslation) $ scale 0.3 0.3 $ color blue $ Text (show x)
 
-{--
-writeScore :: Int -> FilePath -> IO()
+
+writeScore :: Int -> FilePath -> IO ()
 writeScore newScore path = do file <- readFile path
-                              scores <- map read $ words file
-                              updatedScores <- updateScore newScore scores
-                              writeFile path updatedScores
---}
+                              scores <- return (map (\x -> read x :: Int) (words file))
+                              updatedScores <- return (updateScore newScore scores)
+                              writeFile path (convertToString updatedScores)
+
+convertToString :: [Int] -> String 
+convertToString [] = ""
+convertToString (x:xs) = show x ++ addSpace ++ convertToString xs
+  where addSpace = case xs of
+                     [] -> ""
+                     _ -> " "
 
 updateScore :: Int -> [Int] -> [Int]
 updateScore newScore [] = [newScore]

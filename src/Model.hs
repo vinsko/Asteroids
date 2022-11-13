@@ -68,10 +68,12 @@ instance Eq Status where
   Play == Play = True 
   Pause == Pause = True
   GameOver == GameOver = True
+  HighScores == HighScores = True 
   _ == _ = False
 
 instance Eq Bullet where
   Bullet (Position pos1) b1 c1 (Speed vel1) == Bullet (Position pos2) b2 c2 (Speed vel2) = pos1 == pos2 && b1 == b2 && c1 == c2 && vel1 == vel2
+
 
 data Player = Player {positionP :: Position,
                       directionP :: Direction,

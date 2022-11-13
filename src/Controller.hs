@@ -151,14 +151,14 @@ input e gstate = return (inputKey e gstate)
 
 inputKey :: Event -> GameState -> GameState
 inputKey (EventKey (Char c) Down _ _) gstate = case c of
-                                              'w' -> moveForward gstate (player gstate)
-                                              's' -> moveBackwards gstate (player gstate)
-                                              'a' -> moveLeft gstate (player gstate)
-                                              'd' -> moveRight gstate (player gstate)
-                                              'p' -> pauseGame gstate
-                                              'r' -> resetGame gstate
-                                              'h' -> showHighScores gstate
-                                              _  -> gstate
+                                                'w' -> moveForward gstate (player gstate)
+                                                's' -> moveBackwards gstate (player gstate)
+                                                'a' -> moveLeft gstate (player gstate)
+                                                'd' -> moveRight gstate (player gstate)
+                                                'p' -> pauseGame gstate
+                                                'r' -> resetGame gstate
+                                                'h' -> showHighScores gstate
+                                                _  -> gstate
 inputKey (EventKey (SpecialKey KeyLeft) _ _ _) gstate = moveLeft gstate (player gstate)
 inputKey (EventKey (SpecialKey KeyRight) _ _ _) gstate = moveRight gstate (player gstate)
 inputKey (EventKey (SpecialKey KeyUp) _ _ _) gstate = moveForward gstate (player gstate)
@@ -168,8 +168,8 @@ inputKey _ gstate = gstate
 
 
 showHighScores :: GameState -> GameState
-showHighScores gstate@(GameState {status = status}) | status == GameOver = gstate {status = HighScores}
-                                                    | status == HighScores = gstate {status = GameOver}
+showHighScores gstate@(GameState {status = status}) | status == HighScores = gstate {status = GameOver}
+                                                    | status == GameOver = gstate {status = HighScores}
                                                     | otherwise = gstate
 
 --pause the game
