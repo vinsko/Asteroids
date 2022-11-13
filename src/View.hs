@@ -14,7 +14,7 @@ view gstate = do case status gstate of
 viewPure :: GameState -> Picture
 viewPure gstate@(GameState score_ time_ player_ wave_ bullets_ status_) | (count (livesP player_)) == 0 = drawInfoScreen score_ status_
                                                                         | otherwise = pictures drawGameState
-  where drawGameState = [drawScore score_ (livesP player_), drawTime time_, drawPlayer player_, drawBullets bullets_, drawInfoScreen score_ status_, drawAsteroids (asteroids wave_)]
+  where drawGameState = [drawScore score_ (livesP player_), drawTime time_, drawPlayer player_, drawBullets bullets_, drawInfoScreen score_ status_, drawAsteroids (asteroids wave_), drawEnemies (enemies wave_)]
         --directionvector = translate (-635) 240 $ scale 0.1 0.1 $ color green (Text (show (xV (directionP player_)) ++ " : " ++ show (yV (directionP player_))))
         --xy = translate (-635) 210 $ scale 0.1 0.1 $ color green (Text ((show (xP (point (positionP player_)))) ++ " : " ++ show (show (yP (point (positionP player_))))))
         --angle = translate (-635) 180 $ scale 0.1 0.1 $ color green (Text (show ( (calculateAngle (directionP player_) (Vector 0 1)) )))
@@ -46,8 +46,11 @@ drawAsteroids asteroids = pictures (map drawAsteroids' asteroids)
 drawAsteroids' :: Asteroid -> Picture 
 drawAsteroids' (Asteroid (Position (Point x y)) _ size _) = translate x y $ color red $ circle (fromIntegral (size * 15))
 
-drawEnemies :: Wave -> Picture 
-drawEnemies = undefined 
+drawEnemies :: [EnemyShip] -> Picture
+drawEnemies enemies = pictures (map drawEnemies' enemies)
+
+drawEnemies' :: EnemyShip -> Picture
+drawEnemies' (EnemyShip (Position (Point x y)) _ _ _) = translate x y $ color magenta $ Polygon [(-10, 0), (0, 10), (10, 0), (5, -10), (-5, -10)]
 
 drawInfoScreen :: Int -> Status -> Picture 
 drawInfoScreen score Play = blank
@@ -62,13 +65,14 @@ drawInfoScreen _ HighScores = blank
 drawHighScores :: IO String -> IO Picture
 drawHighScores string = do file <- string
                            scores <- return (map (\x -> read x :: Int) (words file))
-                           result <- return (pictures (drawHighScores' scores 0))
+                           result <- return (pictures ((drawHighScores' scores (80) 1) ++ [translate (-270) 180 $ color blue $ Text ("Top 10:")]))
                            return result
 
-drawHighScores' :: [Int] -> Float -> [Picture]
-drawHighScores' [] _ = []
-drawHighScores' file@(x:xs) yTranslation = drawscore : drawHighScores' xs (yTranslation - 40)
-  where drawscore = translate (-250) (yTranslation) $ scale 0.3 0.3 $ color blue $ Text (show x)
+drawHighScores' :: [Int] -> Float -> Int -> [Picture]
+drawHighScores' [] _ place = []
+drawHighScores' file@(x:xs) yTranslation place | place <= 10 = drawscore : drawHighScores' xs (yTranslation - 40) (place + 1)
+                                               | otherwise = []
+  where drawscore = translate (-200) (yTranslation) $ scale 0.3 0.3 $ color blue $ Text ("Number " ++ show place ++ ": " ++ show x)
 
 
 

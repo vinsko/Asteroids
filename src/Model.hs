@@ -3,27 +3,6 @@
 module Model where
 import qualified Data.Semigroup as Lives
 
-{--
-data InfoToShow = ShowNothing
-                | ShowANumber Int
-                | ShowAChar   Char
-
-nO_SECS_BETWEEN_CYCLES :: Float
-nO_SECS_BETWEEN_CYCLES = 5
-
-data GameState = GameState {
-                   infoToShow  :: InfoToShow
-                 , elapsedTime :: Float
-                 }
-
-initialState :: GameState
-initialState = GameState ShowNothing 0
---}
-
-
-
-
-
 data Wave = Wave { level :: Int, 
                    asteroids :: [Asteroid],
                    enemies :: [EnemyShip] }
@@ -33,7 +12,10 @@ data Asteroid = Asteroid {positionA :: Position,
                           sizeA :: Int,
                           velocityA :: Velocity}
 
-data EnemyShip = EnemyShip Position
+data EnemyShip = EnemyShip {positionE :: Position,
+                            directionE :: Direction,
+                            velocityE :: Velocity,
+                            sizeE :: Int}
 
 data Position = Position {point :: Point}
 data Direction = Vector { xV :: Float, yV :: Float }
@@ -58,6 +40,8 @@ instance Positioned Position where
 instance Eq Asteroid where
   Asteroid (Position pos1) dir1 size1 (Speed vel1) == Asteroid (Position pos2) dir2 size2 (Speed vel2) = (pos1 == pos2) && (dir1 == dir2) && (size1 == size2) && (vel1 == vel2)
 
+instance Eq EnemyShip where
+  EnemyShip (Position pos1) dir1 (Speed vel1) size1 == EnemyShip (Position pos2) dir2 (Speed vel2) size2 = (pos1 == pos2) && (dir1 == dir2) && (vel1 == vel2) && (size1 == size2)
 instance Eq Point where
   Point x1 y1 == Point x2 y2 = x1 == x2 && y1 == y2
 
@@ -73,6 +57,7 @@ instance Eq Status where
 
 instance Eq Bullet where
   Bullet (Position pos1) b1 c1 (Speed vel1) == Bullet (Position pos2) b2 c2 (Speed vel2) = pos1 == pos2 && b1 == b2 && c1 == c2 && vel1 == vel2
+
 
 
 data Player = Player {positionP :: Position,
