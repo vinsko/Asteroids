@@ -11,14 +11,33 @@ import System.Random
 
 -- | Handle one iteration of the game
 step :: Float -> GameState -> IO GameState
-step secs gstate@(GameState score_ elapsedTime_ player_ wave_ bullets_ status_) = do case status_ of
-                                                                                       Pause -> return gstate
-                                                                                       _ -> do return (updatePositions gstate) {elapsedTime = elapsedTime_ + secs}
+step secs gstate@(GameState score_ elapsedTime_ player_ wave_ bullets_ status_) =
+  do case status_ of
+       Pause -> return gstate
+       GameOver -> return gstate
+       HighScores -> return gstate
+       _ -> do seed <- randomRIO (0 :: Int, 2^32 :: Int)
+               let gstate' = updateWave wave_ seed gstate
+                   gstate'' = asteroidCollision gstate'
+                   playerCol = playerCollision gstate''
+                   gstate''' = playerDeath playerCol gstate''
+                   gstate'''' = updatePositions gstate'''
+                   --visual = asteroidDestroy (Wave 2 [(Asteroid (Position (Point 0 0)) (Vector 0 1) 2 (Speed 0))] []) [(Asteroid (Position (Point 0 0)) (Vector 0 1) 2 (Speed 0))]
+               --print (length (asteroids visual))
+               
+                 
+               return gstate'''' {elapsedTime = elapsedTime_ + secs}
+
+--Removes a life and puts the player back in the middle
+playerDeath :: Bool -> GameState -> GameState 
+playerDeath True gstate@(GameState {player = p@(Player _ _ (Lives n) _)}) | n > 1 = gstate {player = Player (Position (Point 0 0)) (Vector 0 1) (Lives (n-1)) (Speed 0)}
+                                                                          | otherwise = gstate {status = GameOver, player = p {livesP = (Lives 0)}}
+playerDeath False gstate = gstate
 
 updatePositions :: GameState -> GameState
-updatePositions gstate@(GameState {player = player_, wave = wave_, bullets = bullets_}) = gstate {player = updatePlayerPos player_, bullets = updateBulletPos bullets_}
+updatePositions gstate@(GameState {player = player_, wave = wave_, bullets = bullets_}) = gstate {player = updatePlayerPos player_, bullets = updateBulletPos bullets_, wave = updateWavePos wave_}
 
-updateBulletPos :: [Bullet] -> [Bullet] 
+updateBulletPos :: [Bullet] -> [Bullet]
 updateBulletPos [] = []
 updateBulletPos (b@(Bullet (Position (Point x y)) _ _ (Speed vel)):bs) = b {positionB = Position posUpdate} : updateBulletPos bs
   where posUpdate = Point (x + xUpdate) (y + yUpdate)
@@ -32,7 +51,19 @@ updatePlayerPos p@(Player (Position (Point x y)) _ _ (Speed vel)) = p {positionP
         yUpdate = yV (directionP p) * vel
 
 updateWavePos :: Wave -> Wave
-updateWavePos = undefined
+updateWavePos (Wave a asteroids enemies) = Wave a (updateAsteroidsPos asteroids) (updateEnemyPos enemies)
+
+updateAsteroidsPos :: [Asteroid] -> [Asteroid]
+updateAsteroidsPos [] = []
+updateAsteroidsPos (a:as) = a {positionA = Position posUpdate} : updateAsteroidsPos as
+  where posUpdate = Point (x + xUpdate) (y + yUpdate)
+        x = xP (point (positionA a))
+        y = yP (point (positionA a))
+        xUpdate = xV (directionA a) * vel (velocityA a)
+        yUpdate = yV (directionA a) * vel (velocityA a)
+
+updateEnemyPos :: [EnemyShip] -> [EnemyShip]
+updateEnemyPos enemies = enemies
 
 --to do: check if enemyship collides with player
 playerCollision :: GameState -> Bool
@@ -40,7 +71,7 @@ playerCollision GameState {player = p@(Player pos _ _ _), wave = w@(Wave _ astli
   where enemybullets = filter (\x -> not $ isPlayerBullet x) b
         enemybulletposition = map (\(Bullet (Position bulletpoint) _ _ _) -> bulletpoint) enemybullets
         bulletHit = any (<= 3) (map (calcLength (point pos)) enemybulletposition) -- calculates the length between the bullet and the player and then checks whether the radius of the player is bigger than the length between the 2 points
-        asteroidHit = any (\(x,xs) -> x + 3 > xs) [ (size, round (calcLength (point pos) astpoint)) | (size,astpoint) <- asteroidInfoPair] --calculates length between 2 positions, then check whether the distance is smaller than both radiuses
+        asteroidHit = any (\(x,xs) -> (x * 15) + 8 > xs) [ (size, round (calcLength (point pos) astpoint)) | (size,astpoint) <- asteroidInfoPair] --calculates length between 2 positions, then check whether the distance is smaller than both radiuses
         asteroidInfoPair = map (\(Asteroid pos _ size _) -> (size,point pos)) astlist --maps the asteroid list into a pair of size and position
 
 
@@ -52,42 +83,65 @@ calcLength (Point x1 y1) (Point x2 y2) = sqrt (xDiff + yDiff)
     square z = z * z
 
 asteroidCollision :: GameState -> GameState
-asteroidCollision gstate@GameState {wave = w@(Wave _ astlist _), bullets = b@(Bullet pos _ friendly _)} = gstate {wave = w{asteroids = astlist}}
-astlist = map asteroidDestroy AsteroidsHit
-  where AsteroidsHit = filter (\x -> calcLength pos (position x) <= size x) astlist
-        UpdatedWave = asteroidDestroy astlist AsteroidsHit
+asteroidCollision gstate@GameState {score = score_, wave = w@(Wave _ astlist _), bullets = b} = gstate {wave = snd updatedAsteroids, bullets = removedBullets, score = (fst updatedAsteroids) + score_}
+  where asteroidsHitData = asteroidHitList b astlist
+        removedBullets = bulletDestroy b (map fst asteroidsHitData)
+        updatedAsteroids = asteroidDestroy w (map snd asteroidsHitData) 0
 
-asteroidDestroy :: Wave -> [Asteroid] -> Wave 
-asteroidDestroy wave [] = wave
-asteroidDestroy wave [x:xs] = (asteroidDestroy (filter (\a -> a != x) (asteroids wave)) xs) ++ splitAsteroids
-  where splitAsteroids = case sizeA x of
+--creates a list that contains of the asteroids that have been hit along with the bullet that hit the asteroid
+asteroidHitList :: [Bullet] -> [Asteroid] -> [(Bullet,Asteroid)]
+asteroidHitList _ [] = []
+asteroidHitList [] _ = []
+asteroidHitList bullets (x:xs) | checkHit = bulletBoolPair ++ asteroidHitList bullets xs
+                               | otherwise = asteroidHitList bullets xs
+  where checkHit = any (==True) (map fst bulletBoolPairList)
+        bulletBoolPair = map (\(_,b) -> (b,x)) (filter (\(a,b) -> a == True) bulletBoolPairList)
+        bulletBoolPairList = map checkHitFunction bullets
+        checkHitFunction = (\b@(Bullet pos _ friendly _) -> ((calcLength (point pos) (point (positionA x)) <= fromIntegral (sizeA x * 15)), b))
+
+
+bulletDestroy :: [Bullet] -> [Bullet] -> [Bullet]
+bulletDestroy bullets [] = bullets
+bulletDestroy bullets (x:xs) = bulletDestroy updatedBullets xs
+  where updatedBullets = filter (/= x) bullets
+
+asteroidDestroy :: Wave -> [Asteroid] -> Int -> (Int,Wave)
+asteroidDestroy wave [] score = (score,wave)
+asteroidDestroy (Wave l asteroids_ e) (x:xs) score = asteroidDestroy updatedWave xs updatedScore
+  where removedastlist = filter (/= x) asteroids_
+        updatedScore = score + ((sizeA x) * 50)
+        updatedWave = Wave l (removedastlist ++ splitAsteroids) e
+        splitAsteroids = case sizeA x of
                            1 -> []
                            _ -> asteroidSplit x
-
+-- 
+--split an asteroid into 2 smaller ones of size = size-1
 asteroidSplit :: Asteroid -> [Asteroid]
-asteroidSplit asteroid@(Asteroid pos@(Position point) _ _ size) = map (\(Asteroid _ dir _) -> Asteroid pos dir (size - 1)) asteroidList
-  where asteroidList = createAsteroids 2 (x point * y point)
+asteroidSplit asteroid@(Asteroid pos@(Position point) _ size vel) = map (\(Asteroid _ dir _ vel) -> Asteroid pos dir (size - 1) vel) asteroidList
+  where asteroidList = createAsteroids 2 (round (xP point * yP point))
 
 -- increases the wave level by one
--- has the elapsedTime as generator in order to create some sort of randomness.
 
 -- toevoegen: level / 3 = number of enemies in createEnemies
-updateWave :: Wave -> GameState -> Wave 
-updateWave (Wave level asteroids enemies) gstate = Wave (level + 1) (createAsteroids (3 + level) (round (elapsedTime gstate))) []
+updateWave :: Wave -> Int -> GameState -> GameState
+updateWave (Wave level [] enemies) seed gstate = gstate {wave = newWave}
+  where newWave = Wave (level + 1) (createAsteroids (3 + level) seed) []
+updateWave _ _ gstate = gstate
+  
 
 -- creates a list of asteroids with a random position and direction with the array length being the given integer in the argument.
 createAsteroids :: Int -> Int -> [Asteroid]
 createAsteroids 0 _ = []
 createAsteroids count gen = asteroid : createAsteroids (count - 1) (gen + 200)
   where asteroid = Asteroid (Position (Point xPos yPos)) (Vector (xDir/dirLength) (yDir/dirLength)) size (Speed velocity)
-        xPos = fromIntegral (fst $ uniformR (0 :: Int, 1280 :: Int) (mkStdGen gen))
-        yPos = fromIntegral (fst $ uniformR (0 :: Int, 720 :: Int) (mkStdGen (gen + 100)))
+        xPos = fromIntegral (fst $ uniformR (-640 :: Int, 640 :: Int) (mkStdGen gen))
+        yPos = fromIntegral (fst $ uniformR (-360 :: Int, 360 :: Int) (mkStdGen (gen + 100)))
         xDir = fst $ uniformR (-1 :: Float, 1 :: Float) (mkStdGen gen)
         yDir = fst $ uniformR (-1 :: Float, 1 :: Float) (mkStdGen (gen + 100))
         dirLength = calcLength (Point xDir yDir) (Point 0 0)
-        velocity = fst $ uniformR (0 :: Float, 3 :: Float) (mkStdGen gen)
-        size = fst $ uniformR (0 :: Int, 6 :: Int) (mkStdGen gen)
-        
+        velocity = fst $ uniformR (0 :: Float, 6 :: Float) (mkStdGen gen)
+        size = fst $ uniformR (1 :: Int, 4 :: Int) (mkStdGen gen)
+
 createEnemies :: Int -> [EnemyShip]
 createEnemies = undefined
 
@@ -102,6 +156,8 @@ inputKey (EventKey (Char c) Down _ _) gstate = case c of
                                               'a' -> moveLeft gstate (player gstate)
                                               'd' -> moveRight gstate (player gstate)
                                               'p' -> pauseGame gstate
+                                              'r' -> resetGame gstate
+                                              'h' -> showHighScores gstate
                                               _  -> gstate
 inputKey (EventKey (SpecialKey KeyLeft) _ _ _) gstate = moveLeft gstate (player gstate)
 inputKey (EventKey (SpecialKey KeyRight) _ _ _) gstate = moveRight gstate (player gstate)
@@ -110,10 +166,21 @@ inputKey (EventKey (SpecialKey KeyDown) _ _ _) gstate = moveBackwards gstate (pl
 inputKey (EventKey (SpecialKey KeySpace ) Down _ _) gstate = shootBullet gstate
 inputKey _ gstate = gstate
 
+
+showHighScores :: GameState -> GameState
+showHighScores gstate@(GameState {status = status}) | status == GameOver = gstate {status = HighScores}
+                                                    | status == HighScores = gstate {status = GameOver}
+                                                    | otherwise = gstate
+
 --pause the game
 pauseGame :: GameState -> GameState
 pauseGame gstate@(GameState {status = status}) | status == Play = gstate {status = Pause}
                                                | status == Pause = gstate {status = Play}
+                                               | otherwise = gstate
+
+--resets the game
+resetGame :: GameState -> GameState
+resetGame gstate@(GameState {status = status}) | status == GameOver = initialState
                                                | otherwise = gstate
 
 shootBullet :: GameState -> GameState

@@ -42,7 +42,7 @@ data Point = Point { xP :: Float, yP :: Float }
 
 
 initialState :: GameState
-initialState = GameState 32410 0 (Player (Position (Point 0 0)) (Vector 0 1) (Lives 3) (Speed 0)) initialWave [] Play
+initialState = GameState 0 0 (Player (Position (Point 0 0)) (Vector 0 1) (Lives 3) (Speed 0)) initialWave [] Play
 
 initialWave :: Wave
 initialWave = Wave 0 [] []
@@ -70,6 +70,9 @@ instance Eq Status where
   GameOver == GameOver = True
   _ == _ = False
 
+instance Eq Bullet where
+  Bullet (Position pos1) b1 c1 (Speed vel1) == Bullet (Position pos2) b2 c2 (Speed vel2) = pos1 == pos2 && b1 == b2 && c1 == c2 && vel1 == vel2
+
 data Player = Player {positionP :: Position,
                       directionP :: Direction,
                       livesP :: Lives,
@@ -89,8 +92,8 @@ data Bullet = Bullet {positionB :: Position,
 
 data PowerUp = SpeedBoost Position | TripleShot Position | Pierce Position | Shield Position
 
-newtype Lives = Lives Int
+newtype Lives = Lives {count :: Int}
 
-newtype Velocity = Speed Float
+newtype Velocity = Speed {vel :: Float}
 
-data Status = Play | Pause | GameOver
+data Status = Play | Pause | GameOver | HighScores
